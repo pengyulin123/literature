@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="墨积 · 文学积累：摘录、书单、写作素材与背诵复习的私人知识库">
+  <title>墨积 · 文学积累</title>
+  <link rel="stylesheet" href="styles.css">
+
+  <!-- 两种后端各自的浏览器 SDK；都是公开构建，按需使用，互不冲突 -->
+  <script src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-cloud-sdk@dev/lib/index.global.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+
+  <div id="boot" class="boot">正在铺开纸卷…</div>
+
+  <!-- ============ 登录 ============ -->
+  <section id="auth" class="auth-wrap" hidden>
+    <div class="auth-card">
+      <div class="auth-brand">墨积<small>文学积累 · 私人素材库</small></div>
+      <p class="auth-hint" id="auth-hint">登录后，你的摘录、书单与素材会在云端同步。</p>
+
+      <div class="field">
+        <label for="auth-email">邮箱</label>
+        <input id="auth-email" type="email" autocomplete="email" placeholder="you@example.com">
+      </div>
+      <div class="field">
+        <label for="auth-password">密码</label>
+        <input id="auth-password" type="password" autocomplete="current-password" placeholder="至少 6 位">
+      </div>
+      <div class="field" id="auth-code-row">
+        <label for="auth-code">邮箱验证码 <span class="muted">· 注册新账号时需要</span></label>
+        <div class="inline">
+          <input id="auth-code" inputmode="numeric" autocomplete="one-time-code" placeholder="6 位验证码">
+          <button id="btn-send-code" type="button" class="btn ghost">获取验证码</button>
+        </div>
+      </div>
+
+      <p class="form-error" id="auth-error" hidden></p>
+      <div class="auth-actions">
+        <button id="btn-signin" class="btn primary">登录</button>
+        <button id="btn-signup" class="btn">注册新账号</button>
+      </div>
+      <div class="auth-foot">
+        <button id="btn-forgot" class="link" type="button">忘记密码</button>
+        <button id="btn-auth-settings" class="link" type="button">设置后端</button>
+      </div>
+      <p class="auth-note" id="auth-note"></p>
+    </div>
+
+    <div class="auth-card" id="reset-card" hidden>
+      <div class="auth-brand">重设密码<small>找回账号访问权限</small></div>
+      <div class="field">
+        <label for="reset-email">邮箱</label>
+        <input id="reset-email" type="email" placeholder="you@example.com">
+      </div>
+      <div class="field" id="reset-code-row">
+        <label for="reset-code">验证码</label>
+        <input id="reset-code" inputmode="numeric" placeholder="邮件中的验证码">
+      </div>
+      <div class="field">
+        <label for="reset-password">新密码</label>
+        <input id="reset-password" type="password" placeholder="至少 6 位">
+      </div>
+      <p class="form-error" id="reset-error" hidden></p>
+      <div class="auth-actions">
+        <button id="btn-reset-send" class="btn">发送重置邮件</button>
+        <button id="btn-reset-confirm" class="btn primary">确认新密码</button>
+      </div>
+      <div class="auth-foot"><button id="btn-reset-back" class="link" type="button">返回登录</button></div>
+    </div>
+  </section>
+
+  <!-- ============ 主应用 ============ -->
+  <div id="app" class="app" hidden>
+    <header class="topbar">
+      <div class="brand">墨积<span>文学积累</span></div>
+      <div class="search-box">
+        <input id="global-search" type="search" placeholder="搜索原文、出处、作者、标签…">
+      </div>
+      <div class="top-actions">
+        <span id="user-label" class="user-label"></span>
+        <button id="btn-settings" class="icon-btn" type="button" title="设置">设置</button>
+        <button id="btn-signout" class="icon-btn" type="button" title="退出登录">退出</button>
+      </div>
+    </header>
+
+    <div class="layout">
+      <nav class="sidebar" id="nav">
+        <button class="nav-item active" data-view="overview" type="button"><i>◎</i>概览</button>
+        <button class="nav-item" data-view="excerpt" type="button"><i>❝</i>好词好句</button>
+        <button class="nav-item" data-view="book" type="button"><i>▤</i>读书与书单</button>
+        <button class="nav-item" data-view="material" type="button"><i>✎</i>写作素材</button>
+        <button class="nav-item" data-view="review" type="button"><i>◷</i>背诵复习</button>
+        <div class="nav-sep"></div>
+        <div class="nav-meta" id="nav-meta"></div>
+      </nav>
+
+      <main class="main">
+        <section class="view" id="view-overview"></section>
+        <section class="view" id="view-excerpt" hidden></section>
+        <section class="view" id="view-book" hidden></section>
+        <section class="view" id="view-material" hidden></section>
+        <section class="view" id="view-review" hidden></section>
+      </main>
+    </div>
+  </div>
+
+  <!-- ============ 新增 / 编辑 ============ -->
+  <div id="modal" class="modal" hidden>
+    <div class="modal-card" id="modal-card"></div>
+  </div>
+
+  <!-- ============ 设置 ============ -->
+  <div id="settings" class="modal" hidden>
+    <div class="modal-card settings-card">
+      <div class="modal-head"><h2>设置 · 数据来源</h2><button class="close" id="btn-close-settings" type="button">×</button></div>
+      <p class="settings-lead">一套代码支持两种后端。默认使用免运维云服务；部署到 GitHub Pages 时切换为 Supabase 即可继续登录和同步。</p>
+
+      <div class="field">
+        <label>当前后端</label>
+        <div class="radio-row">
+          <label class="radio"><input type="radio" name="backend" value="workbuddy"> WorkBuddy 云服务（本站发布链接）</label>
+          <label class="radio"><input type="radio" name="backend" value="supabase"> Supabase（GitHub Pages）</label>
+        </div>
+      </div>
+      <div class="field">
+        <label for="set-url">Supabase Project URL</label>
+        <input id="set-url" type="url" placeholder="https://xxxx.supabase.co">
+      </div>
+      <div class="field">
+        <label for="set-key">Supabase anon key <span class="muted">· 公开值，权限由 RLS 控制</span></label>
+        <input id="set-key" type="text" placeholder="eyJhbGciOi…">
+      </div>
+      <p class="settings-note">配置保存在当前浏览器本地，不会写进代码或仓库。切换后页面会自动重载。</p>
+      <p class="form-error" id="settings-error" hidden></p>
+      <div class="modal-actions">
+        <button class="btn ghost" id="btn-settings-cancel" type="button">取消</button>
+        <button class="btn primary" id="btn-settings-save" type="button">保存并重载</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" hidden></div>
+
+  <script src="js/config.js"></script>
+  <script src="js/adapters.js"></script>
+  <script src="js/store.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
